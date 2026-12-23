@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>tc-ocean Studio — 热带气旋路径 SST & OHC 工作台</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%230c7c92'/%3E%3Ctext x='20' y='27' fill='white' font-family='sans-serif' font-size='19' font-weight='bold' text-anchor='middle'%3ETC%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">TC</div>
+      <div>
+        <h1>tc-ocean Studio</h1>
+        <p class="subtitle">热带气旋路径 · 背景海温 (OISST v2.1) &amp; 海洋热含量 (GLO12 / NOAA TCHP)</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button type="button" id="cmems-status-btn" class="badge-btn" aria-haspopup="dialog">
+        <span class="status-dot" id="cmems-dot" aria-hidden="true"></span>
+        <span id="cmems-status-text">检查 CMEMS 状态...</span>
+      </button>
+      <button type="button" id="open-output-btn" class="secondary-btn">打开输出目录</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <aside class="sidebar" aria-label="参数配置面板">
+      <section class="card">
+        <h2 id="search-heading">1. 搜寻热带气旋</h2>
+        <search>
+          <form id="search-form" action="/api/search" method="GET" aria-labelledby="search-heading">
+            <div class="field">
+              <label for="q-input">名称 / ATCF 编号 / IBTrACS SID</label>
+              <input
+                type="search"
+                id="q-input"
+                name="q"
+                placeholder="例如 Yagi / haiyan / WP122024（大小写均可）"
+                autocorrect="off"
+                autocapitalize="off"
+                spellcheck="false"
+                enterkeyhint="search"
+                required
+              >
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="year-input">年份 (可选)</label>
+                <input
+                  type="text"
+                  id="year-input"
+                  name="year"
+                  inputmode="numeric"
+                  pattern="\d{4}"
+                  placeholder="如 2013（留空查1980至今）"
+                  autocorrect="off"
+                  spellcheck="false"
+                >
+              </div>
+              <div class="field">
+                <label for="basin-select">海盆</label>
+                <select id="basin-select" name="basin">
+                  <option value="">全球全部</option>
+                  <option value="WP">WP 西北太平洋</option>
+                  <option value="NA">NA 北大西洋</option>
+                  <option value="EP">EP 东北太平洋</option>
+                  <option value="NI">NI 北印度洋</option>
+                  <option value="SI">SI 南印度洋</option>
+                  <option value="SP">SP 南太平洋</option>
+                </select>
+              </div>
+            </div>
+            <button type="submit" id="search-btn" class="primary-btn full-width">搜索路径资料</button>
+          </form>
+        </search>
+
+        <div id="search-status" class="helper-text" role="status" aria-live="polite"></div>
+        <div id="candidate-list" class="candidate-list" role="listbox" aria-label="匹配气旋候选列表"></div>
+
+        <details class="local-track-disclosure">
+          <summary>或直接指定本地 B-deck / CSV 路径文件</summary>
+          <div class="field compact">
+            <label for="track-file-input">本地路径文件绝对路径</label>
+            <input
+              type="text"
+              id="track-file-input"
+              name="track_file"
+              placeholder="C:\path\to\bwp232026.dat"
+              autocorrect="off"
+              spellcheck="false"
+            >
+            <label for="local-name-input">本地气旋名称（可选）</label>
+            <input type="text" id="local-name-input" placeholder="默认从路径资料或文件名读取">
+          </div>
+        </details>
+      </section>
+
+      <section class="card">
+        <h2 id="render-heading">2. 海洋场与制图参数</h2>
+        <form id="render-form" action="/api/render" method="POST" aria-labelledby="render-heading">
+          <fieldset class="radio-group">
+            <legend>出图排版方式</legend>
+            <div class="pill-grid">
+              <label class="pill"><input type="radio" name="layout" value="vertical" checked><span>上下并置 2×1</span></label>
+              <label class="pill"><input type="radio" name="layout" value="separate"><span>独立双图</span></label>
+              <label class="pill"><input type="radio" name="layout" value="side-by-side"><span>左右并排 1×2</span></label>
+              <label class="pill"><input type="radio" name="layout" value="all"><span>上下合成 + 独立双图</span></label>
+            </div>
+          </fieldset>
+
+          <fieldset class="radio-group">
+            <legend>OHC 数据源</legend>
+            <div class="pill-grid cols-3">
+              <label class="pill"><input type="radio" name="ohc_source" value="auto" checked><span>自动优先 GLO12</span></label>
+              <label class="pill"><input type="radio" name="ohc_source" value="glo12"><span>仅 GLO12</span></label>
+              <label class="pill"><input type="radio" name="ohc_source" value="noaa"><span>NOAA TCHP</span></label>
+            </div>
+          </fieldset>
+
+          <fieldset class="radio-group">
+            <legend>图面语言</legend>
+            <div class="pill-grid cols-2">
+              <label class="pill"><input type="radio" name="lang" value="en" checked><span>English</span></label>
+              <label class="pill"><input type="radio" name="lang" value="zh"><span>中文专业标注</span></label>
+            </div>
+          </fieldset>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="lead-days-input">提前巅峰天数</label>
+              <input type="number" id="lead-days-input" name="lead_days" value="2" min="0" max="14" step="0.5" required>
+            </div>
+            <div class="field">
+              <label for="agency-select">定强机构</label>
+              <select id="agency-select" name="agency">
+                <option value="usa" selected>USA / JTWC / NHC (1m kt)</option>
+                <option value="jma">JMA (10m kt)</option>
+                <option value="cma">CMA (2m kt)</option>
+                <option value="wmo">WMO</option>
+              </select>
+            </div>
+          </div>
+
+          <fieldset class="extent-group">
+            <legend>地图经纬视域 (留空则自动优化裁切)</legend>
+            <div class="extent-grid">
+              <div class="field compact">
+                <label for="ext-w">西经/西界 W</label>
+                <input type="number" id="ext-w" name="ext_w" step="1" placeholder="自动">
+              </div>
+              <div class="field compact">
+                <label for="ext-e">东经/东界 E</label>
+                <input type="number" id="ext-e" name="ext_e" step="1" placeholder="自动">
+              </div>
+              <div class="field compact">
+                <label for="ext-s">南界 S</label>
+                <input type="number" id="ext-s" name="ext_s" step="1" placeholder="自动">
+              </div>
+              <div class="field compact">
+                <label for="ext-n">北界 N</label>
+                <input type="number" id="ext-n" name="ext_n" step="1" placeholder="自动">
+              </div>
+            </div>
+            <button type="button" id="clear-extent-btn" class="link-btn">恢复自动视域</button>
+          </fieldset>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="legend-loc-select">图例位置</label>
+              <select id="legend-loc-select" name="legend_loc">
+                <option value="auto" selected>自动避让（优先右上）</option>
+                <option value="upper right">右上角</option>
+                <option value="upper left">左上角</option>
+                <option value="lower right">右下角</option>
+                <option value="lower left">左下角</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="dpi-input">分辨率 DPI</label>
+              <input type="number" id="dpi-input" name="dpi" value="300" min="120" max="600" step="30" required>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="reanalysis-input">附加再分析定强行 (可选)</label>
+            <input
+              type="text"
+              id="reanalysis-input"
+              name="reanalysis"
+              placeholder="如 170kt (Unofficial Reanalysis)"
+              spellcheck="false"
+            >
+          </div>
+
+          <div class="field">
+            <label for="watermark-input">左下角水印 (可选)</label>
+            <input
+              type="text"
+              id="watermark-input"
+              name="watermark"
+              placeholder="如 @your_handle"
+              autocorrect="off"
+              spellcheck="false"
+            >
+          </div>
+
+          <div class="checkbox-row">
+            <input type="checkbox" id="use-cache-input" name="use_cache" checked>
+            <label for="use-cache-input">启用本地数据缓存（改样式秒级重绘）</label>
+          </div>
+
+          <button type="submit" id="render-btn" class="primary-btn full-width accent">
+            生成 / 重绘 SST &amp; OHC 图
+          </button>
+        </form>
+      </section>
+    </aside>
+
+    <section class="canvas-pane" aria-label="渲染进度与成图预览区">
+      <div id="progress-panel" class="card progress-card" hidden>
+        <div class="progress-header">
+          <strong id="progress-stage">正在准备任务...</strong>
+          <span id="progress-pct">0%</span>
+        </div>
+        <progress id="progress-bar" max="100" value="0"></progress>
+        <p id="progress-message" class="helper-text" role="status" aria-live="polite"></p>
+      </div>
+
+      <div id="error-banner" class="alert-banner error" role="alert" hidden></div>
+      <div id="warning-banner" class="alert-banner warning" role="status" hidden></div>
+
+      <div id="telemetry-strip" class="telemetry-grid" hidden>
+        <div class="stat-card">
+          <span class="stat-label">目标风暴与路径源</span>
+          <strong id="stat-storm">-</strong>
+          <span id="stat-track-source" class="stat-sub">-</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">巅峰强度与时刻</span>
+          <strong id="stat-peak">-</strong>
+          <span id="stat-peak-coord" class="stat-sub">-</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">巅峰点背景海温 (SST)</span>
+          <strong id="stat-sst">-</strong>
+          <span id="stat-sst-src" class="stat-sub">-</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">巅峰点热含量 (OHC)</span>
+          <strong id="stat-ohc">-</strong>
+          <span id="stat-ohc-src" class="stat-sub">-</span>
+        </div>
+      </div>
+
+      <div id="empty-state" class="empty-stage">
+        <div class="empty-icon" aria-hidden="true">◎</div>
+        <h2>选择一场热带气旋开始制图</h2>
+        <p>在左侧搜索名称（如 <code>YAGI</code>、<code>KRATHON</code> 或 ATCF 编号），系统将自动回溯巅峰前 48 小时背景海温与 OHC 场，生成上下并置高清对比图。</p>
+      </div>
+
+      <div id="preview-gallery" class="preview-gallery"></div>
+    </section>
+  </main>
+
+  <dialog id="cmems-dialog" closedby="any" aria-labelledby="cmems-dialog-title">
+    <form id="cmems-form" method="POST" action="/api/cmems/credentials">
+      <div class="dialog-head">
+        <h2 id="cmems-dialog-title">配置 Copernicus Marine GLO12 免费账号</h2>
+        <button type="button" class="icon-close-btn" data-close-dialog="cmems-dialog" aria-label="关闭窗口">✕</button>
+      </div>
+      <p class="dialog-desc">
+        Copernicus Marine 账号完全免费，配置后可自动拉取 <strong>1/12°（~9 km）高精度三维海温</strong>并精准积分 OHC（覆盖 1993 至今）。凭证仅保存在本地工作区 <code>.env</code> 文件中。
+      </p>
+      <div class="field">
+        <label for="cmems-user">用户名 (Username)</label>
+        <input
+          type="text"
+          id="cmems-user"
+          name="username"
+          autocomplete="username"
+          autocorrect="off"
+          autocapitalize="none"
+          spellcheck="false"
+          required
+        >
+      </div>
+      <div class="field">
+        <label for="cmems-pass">密码 (Password)</label>
+        <div class="password-wrap">
+          <input
+            type="password"
+            id="cmems-pass"
+            name="password"
+            autocomplete="current-password"
+            required
+          >
+          <button type="button" id="toggle-pass-btn" class="secondary-btn small" aria-pressed="false">显示</button>
+        </div>
+      </div>
+      <div id="cmems-save-msg" class="helper-text" role="status" aria-live="polite"></div>
+      <div class="dialog-actions">
+        <button type="button" class="secondary-btn" data-close-dialog="cmems-dialog">取消</button>
+        <button type="submit" class="primary-btn">保存凭证</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="lightbox-dialog" class="lightbox-dialog" closedby="any" aria-label="高清成图放大预览">
+    <div class="lightbox-bar">
+      <span id="lightbox-caption"></span>
+      <div class="lightbox-actions">
+        <a id="lightbox-download" class="secondary-btn small" download>下载 PNG</a>
+        <button type="button" class="icon-close-btn" data-close-dialog="lightbox-dialog" aria-label="关闭大图预览">✕</button>
+      </div>
+    </div>
+    <div class="lightbox-body">
+      <img id="lightbox-img" alt="高清渲染图预览">
+    </div>
+  </dialog>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
