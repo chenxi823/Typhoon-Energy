@@ -12,7 +12,7 @@ import numpy as np
 import xarray as xr
 
 from tc_ocean.config import DEFAULT_USER_AGENT
-from tc_ocean.data.cache import NETCDF_LOCK, CacheManager, snap_bbox_outward, temporary_path
+from tc_ocean.data.cache import NETCDF_LOCK, CacheManager, netcdf_input, snap_bbox_outward, temporary_path
 from tc_ocean.models import MapExtent, OceanField
 
 ProgressCallback = Callable[[str], None]
@@ -113,7 +113,7 @@ def fetch_oisst(
     sources = _sources(target_date, extent, cache)
 
     def read(source: _Source, path: Path, from_cache: bool) -> OceanField:
-        with NETCDF_LOCK, xr.open_dataset(path) as ds:
+        with NETCDF_LOCK, xr.open_dataset(netcdf_input(path)) as ds:
             if "time" in ds.coords:
                 times = ds["time"].values.reshape(-1)
                 if len(times) != 1 or str(times[0])[:10] != target_date.isoformat():

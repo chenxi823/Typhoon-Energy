@@ -355,7 +355,8 @@ def test_search_storms_surfaces_error_when_historical_catalog_fails(
         search_storms("HAIYAN", cache=cache, year=None)
 
 
-def test_build_sqlite_index_from_netcdf(tmp_path: Path) -> None:
+@pytest.mark.parametrize("folder", ["cache", "气旋 路径"])
+def test_build_sqlite_index_from_netcdf(tmp_path: Path, folder: str) -> None:
     import netCDF4 as nc
     import numpy as np
 
@@ -404,7 +405,10 @@ def test_build_sqlite_index_from_netcdf(tmp_path: Path) -> None:
             v = ds.createVariable(vname, "f4", ("storm", "date_time"), fill_value=-9999.0)
             v[0, :2] = vals
 
-    db_path = build_ibtracs_sqlite_index(nc_path, tmp_path / "ibtracs_nc.sqlite")
+    catalog = tmp_path / folder
+    catalog.mkdir()
+    nc_path = nc_path.rename(catalog / nc_path.name)
+    db_path = build_ibtracs_sqlite_index(nc_path, catalog / "ibtracs_nc.sqlite")
     hits = _search_ibtracs_sqlite(db_path, query="Mangkhut", year=None, norm_basin="", agency="usa")
     assert len(hits) == 1
     assert hits[0].name == "MANGKHUT"

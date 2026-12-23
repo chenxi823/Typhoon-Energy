@@ -20,6 +20,13 @@ from typing import Any
 NETCDF_LOCK = threading.Lock()
 
 
+def netcdf_input(path: Path) -> Path | bytes:
+    """Bypass native NetCDF filename decoding for non-ASCII Windows paths."""
+    if os.name == "nt" and not str(path.resolve()).isascii():
+        return path.read_bytes()
+    return path
+
+
 @contextmanager
 def temporary_path(destination: Path) -> Iterator[Path]:
     """Keep each writer's scratch file on the destination volume, outside cache lookups."""

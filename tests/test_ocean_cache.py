@@ -39,8 +39,9 @@ def _downloads(monkeypatch, module, *responses):
     return client
 
 
-def test_oisst_rejects_invalid_downloads_and_reuses_mirror(tmp_path, monkeypatch):
-    cache = CacheManager(tmp_path)
+@pytest.mark.parametrize("folder", ["cache", "海洋 数据"])
+def test_oisst_rejects_invalid_downloads_and_reuses_mirror(tmp_path, monkeypatch, folder):
+    cache = CacheManager(tmp_path / folder)
     wrong_day = _grid(tmp_path / "old.nc", "sst", "2024-09-02")
     valid = _grid(tmp_path / "ok.nc", "sst")
     client = _downloads(monkeypatch, ocean_sst, wrong_day, b"<html>offline</html>", valid)
@@ -76,8 +77,9 @@ def test_oisst_corrupt_cache_recovers_from_preliminary(tmp_path, monkeypatch):
     client.get.assert_not_called()
 
 
-def test_noaa_ohc_recovers_corrupt_cache_and_preserves_source(tmp_path, monkeypatch):
-    cache = CacheManager(tmp_path / "cache")
+@pytest.mark.parametrize("folder", ["cache", "海洋 数据"])
+def test_noaa_ohc_recovers_corrupt_cache_and_preserves_source(tmp_path, monkeypatch, folder):
+    cache = CacheManager(tmp_path / folder)
     cfg = AppSettings(tmp_path, cache.root, tmp_path / "out", tmp_path / ".env")
     path = cache.ohc_slice_path("noaa_aoml_tchp", DAY, 108, 114, 16, 22)
     path.write_bytes(b"bad file")

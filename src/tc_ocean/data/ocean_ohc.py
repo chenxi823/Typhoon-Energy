@@ -16,7 +16,7 @@ import numpy as np
 import xarray as xr
 
 from tc_ocean.config import AppSettings, DEFAULT_USER_AGENT
-from tc_ocean.data.cache import NETCDF_LOCK, CacheManager, snap_bbox_outward, temporary_path
+from tc_ocean.data.cache import NETCDF_LOCK, CacheManager, netcdf_input, snap_bbox_outward, temporary_path
 from tc_ocean.models import MapExtent, OceanField, OhcSourcePref
 
 ProgressCallback = Callable[[str], None]
@@ -143,7 +143,8 @@ def _save_ohc_cache(
         attrs=attrs,
     )
     with temporary_path(path) as tmp, NETCDF_LOCK:
-        ds.to_netcdf(tmp)
+        # h5netcdf accepts Unicode Windows filenames, including the cache root.
+        ds.to_netcdf(tmp, engine="h5netcdf")
         tmp.replace(path)
 
 
@@ -156,7 +157,7 @@ def _load_ohc_cache(
     is_fallback: bool = False,
     fallback_reason: str | None = None,
 ) -> OceanField:
-    with NETCDF_LOCK, xr.open_dataset(path) as ds:
+    with NETCDF_LOCK, xr.open_dataset(netcdf_input(path)) as ds:
         if ds.attrs.get("target_date", target_date.isoformat()) != target_date.isoformat():
             raise ValueError(f"Wrong OHC date in {path.name}")
         da = ds["ohc"].transpose("lat", "lon").sortby(["lat", "lon"])
@@ -400,7 +401,7 @@ def _fetch_noaa_aoml_ohc(
 
             with temporary_path(cache.ohc_dir / "aoml.nc") as tmp_nc:
                 tmp_nc.write_bytes(resp.content)
-                with NETCDF_LOCK, xr.open_dataset(tmp_nc) as ds:
+                with NETCDF_LOCK, xr.open_dataset(netcdf_input(tmp_nc)) as ds:
                     da = _daily_layer(ds["Tropical_Cyclone_Heat_Potential"], target_date).load()
 
             lat_dim = "latitude" if "latitude" in da.dims else "lat"

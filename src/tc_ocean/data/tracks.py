@@ -19,7 +19,7 @@ import numpy as np
 import pandas as pd
 
 from tc_ocean.config import DEFAULT_USER_AGENT
-from tc_ocean.data.cache import NETCDF_LOCK, CacheManager, temporary_path
+from tc_ocean.data.cache import NETCDF_LOCK, CacheManager, netcdf_input, temporary_path
 from tc_ocean.models import StormCandidate, StormTrack, TrackPoint, normalize_agency, normalize_basin
 
 ProgressCallback = Callable[[str], None]
@@ -594,6 +594,13 @@ def _ibtracs_catalog_spec(year: int | None, basin: str | None) -> tuple[str, int
     return "IBTrACS.since1980.v04r01.nc", 14 * 86400
 
 
+def _open_ibtracs_netcdf(path: Path) -> nc.Dataset:
+    source = netcdf_input(path)
+    if isinstance(source, bytes):
+        return nc.Dataset("IBTrACS.nc", mode="r", memory=source)
+    return nc.Dataset(str(source), mode="r")
+
+
 def _ensure_ibtracs_source_file(
     filename: str,
     ttl_seconds: int,
@@ -625,7 +632,7 @@ def _ensure_ibtracs_source_file(
                     for chunk in resp.iter_bytes(chunk_size=1 << 17):
                         fh.write(chunk)
         if cache_path.suffix.lower() == ".nc":
-            with NETCDF_LOCK, nc.Dataset(str(tmp_path), mode="r") as ds:
+            with NETCDF_LOCK, _open_ibtracs_netcdf(tmp_path) as ds:
                 if not {"sid", "season", "numobs", "iso_time"}.issubset(ds.variables):
                     raise ValueError(f"Invalid IBTrACS catalog: {filename}")
         tmp_path.replace(cache_path)
@@ -736,7 +743,7 @@ def _ingest_ibtracs_netcdf(nc_path: Path, cur: sqlite3.Cursor) -> None:
         decoded = nc.chartostring(ds.variables[var_name][s0:s1, :max_obs, :])
         return [[str(v).strip() for v in row] for row in decoded.tolist()]
 
-    with NETCDF_LOCK, nc.Dataset(str(nc_path), mode="r") as ds:
+    with NETCDF_LOCK, _open_ibtracs_netcdf(nc_path) as ds:
         n_storms = len(ds.dimensions["storm"])
         numobs = np.ma.filled(ds.variables["numobs"][:], 0).astype(int)
         sids = [str(v).strip().upper() for v in nc.chartostring(ds.variables["sid"][:]).tolist()]
